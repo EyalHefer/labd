@@ -76,6 +76,7 @@ print_multi:
 getmulti:
     push ebp
     mov ebp, esp
+    sub esp, 4                ; [ebp-4] = string length
     push ebx
     push esi
     push edi
@@ -103,6 +104,9 @@ getmulti:
     mov byte [input_buffer + ecx], 0
 .no_newline:
 
+    ; Save string length before malloc (malloc destroys ecx)
+    mov [ebp-4], ecx
+
     ; Calculate number of bytes needed: (len + 1) / 2
     mov eax, ecx
     inc eax
@@ -120,7 +124,8 @@ getmulti:
     mov [esi], edi
 
     ; Convert hex string to bytes (right to left)
-    ; ecx = string length, edi = num_bytes
+    ; Restore string length, edi = num_bytes
+    mov ecx, [ebp-4]
     lea ebx, [input_buffer + ecx]  ; ebx points past end of string
     xor edx, edx              ; edx = byte index in num array
 
@@ -165,6 +170,7 @@ getmulti:
     pop edi
     pop esi
     pop ebx
+    add esp, 4                ; clean up local variable
     pop ebp
     ret
 
@@ -295,14 +301,15 @@ add_multi:
 ;---------------------------------------------------------------
 ; rand_num - LFSR pseudo-random number generator
 ; Output: ax = 16-bit random number
+; Note: only uses caller-saved registers (ax, cx, dx)
 ;---------------------------------------------------------------
 rand_num:
     mov ax, [STATE]
-    mov bx, ax
-    and bx, [MASK]
+    mov dx, ax
+    and dx, [MASK]
 
     ; Compute parity by XORing bytes
-    xor bh, bl
+    xor dh, dl
     ; Now parity flag reflects parity of masked bits
 
     ; Save parity result BEFORE shr (which destroys PF)
