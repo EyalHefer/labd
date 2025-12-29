@@ -1,0 +1,68 @@
+PART 1: MULTI-PRECISION INTEGER I/O
+====================================
+
+STRUCT DEFINITION:
+struct multi {
+    unsigned int size;    ; 4 bytes (dd) - number of bytes in num[]
+    unsigned char num[];  ; variable length byte array
+}
+
+In memory:
+[p+0] = size (4 bytes)
+[p+4] = num[0], num[1], num[2], ...
+
+LITTLE ENDIAN:
+- Least significant byte stored FIRST
+- Example: 0x4f440201aa stored as: aa, 01, 02, 44, 4f
+- To print in hex, print from LAST byte to FIRST
+
+PART 1.A: print_multi(struct multi *p)
+--------------------------------------
+WHAT TO DO:
+1. Get pointer p from stack
+2. Read size from [p]
+3. Loop from i = size-1 down to 0
+4. Print each byte using printf("%02hhx", num[i])
+5. Print newline at end
+
+WHY "%02hhx"?
+- %x = hex
+- 02 = pad with zeros to 2 digits
+- hh = treat as single byte (char)
+
+EXAMPLE:
+x_struct: dd 5
+x_num: db 0xaa, 1, 2, 0x44, 0x4f
+
+Memory: [5][aa][01][02][44][4f]
+Print order: 4f, 44, 02, 01, aa
+Output: 4f440201aa
+
+PART 1.B: getmulti() - returns struct multi*
+--------------------------------------------
+WHAT TO DO:
+1. Use fgets to read line into buffer (max 600 chars)
+2. Find string length (strlen or manual)
+3. Calculate num_bytes = (strlen + 1) / 2  ; handles odd length
+4. Allocate struct: malloc(4 + num_bytes)
+5. Convert hex string to bytes in REVERSE order (little endian)
+
+HEX CHAR TO VALUE:
+- '0'-'9': subtract '0' (0x30)
+- 'a'-'f': subtract 'a' (0x61) then add 10
+- 'A'-'F': subtract 'A' (0x41) then add 10
+
+PROCESSING PAIRS (right to left):
+Input: "4f440201aa"
+Process: "aa" -> byte 0, "01" -> byte 1, "02" -> byte 2, etc.
+
+ODD LENGTH HANDLING:
+Input: "123" (3 chars)
+Treat as: "0123" -> process "23", then "01"
+
+TA QUESTIONS:
+Q: Why process right to left?
+A: Little endian - rightmost hex digits are least significant byte.
+
+Q: How to handle odd-length input?
+A: Treat first char as if preceded by '0'. Or pad mentally.

@@ -1,0 +1,87 @@
+PART 2: MULTI-PRECISION ADDITION
+=================================
+
+PART 2.A: MaxMin (NOT C calling convention)
+-------------------------------------------
+INPUT:  eax = pointer to struct1, ebx = pointer to struct2
+OUTPUT: eax = pointer to LARGER (by size), ebx = pointer to SMALLER
+
+IMPLEMENTATION:
+MaxMin:
+    mov ecx, [eax]      ; ecx = size of struct1
+    cmp ecx, [ebx]      ; compare with size of struct2
+    jge .done           ; if size1 >= size2, already correct
+    xchg eax, ebx       ; swap pointers
+.done:
+    ret
+
+PART 2.B: add_multi(struct multi *p, struct multi *q)
+-----------------------------------------------------
+WHAT TO DO:
+1. Call MaxMin to get larger in eax, smaller in ebx
+2. max_len = [eax], min_len = [ebx]
+3. Allocate result: malloc(4 + max_len + 1)  ; +1 for possible carry
+4. Set result->size = max_len + 1
+5. Add bytes with carry:
+
+ADDITION ALGORITHM:
+   IMPORTANT: CMP destroys carry flag! Must save/restore carry between iterations.
+
+   ; Use a byte variable to store carry (0 or 1)
+   mov byte [carry], 0      ; initialize carry = 0
+
+   ; Phase 1: Add both arrays (0 to min_len-1)
+   for i = 0 to min_len-1:
+       bt dword [carry], 0           ; restore CF from bit 0 of carry var
+       mov al, [larger + 4 + i]
+       adc al, [smaller + 4 + i]     ; add with carry
+       setc byte [carry]             ; save new carry (0 or 1)
+       mov [result + 4 + i], al
+
+   ; Phase 2: Propagate carry through larger (min_len to max_len-1)
+   for i = min_len to max_len-1:
+       bt dword [carry], 0           ; restore carry
+       mov al, [larger + 4 + i]
+       adc al, 0                     ; add just the carry
+       setc byte [carry]             ; save carry
+       mov [result + 4 + i], al
+
+   ; Phase 3: Store final carry directly
+   mov al, [carry]
+   mov [result + 4 + max_len], al
+
+KEY INSTRUCTION - ADC (Add with Carry):
+- ADC dest, src  =>  dest = dest + src + CF
+- CF (carry flag) is set if previous add overflowed
+- PERFECT for multi-byte addition!
+
+EXAMPLE:
+x: size=5, num=[aa,01,02,44,4f]       = 0x4f440201aa
+y: size=6, num=[aa,01,02,03,44,4f]   = 0x4f44030201aa
+
+Addition:
+  aa + aa = 154 (carry=1, store 54)
+  01 + 01 + 1 = 03
+  02 + 02 = 04
+  44 + 03 = 47
+  4f + 44 = 93
+  00 + 4f = 4f
+  final carry = 0
+
+Result: [54,03,04,47,93,4f,00] = 0x4f9347040354
+
+TA QUESTIONS:
+Q: Why use ADC instead of ADD?
+A: ADC automatically includes carry from previous byte addition.
+
+Q: Why allocate max_len+1?
+A: The sum might have one extra byte (e.g., 0xFF + 0x01 = 0x100).
+
+Q: Why save/restore carry manually?
+A: CMP instruction destroys CF! Can't use ADC in loop with CMP for termination.
+
+Q: What does BT do?
+A: BT (Bit Test) sets CF to the value of specified bit. BT [mem], 0 sets CF = bit 0.
+
+Q: What does SETC do?
+A: SETC stores 1 to destination if CF=1, else stores 0. Saves carry to memory.

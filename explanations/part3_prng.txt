@@ -1,0 +1,79 @@
+PART 3: PSEUDO-RANDOM NUMBER GENERATOR (LFSR)
+==============================================
+
+WHAT IS LFSR?
+- Linear Feedback Shift Register
+- Generates pseudo-random sequence from initial seed
+- Same seed = same sequence (deterministic)
+
+16-BIT FIBONACCI LFSR:
+- STATE: 16-bit variable (must not start at 0!)
+- MASK: 0xB400 (taps at bits 16,14,13,11 for maximal length)
+
+ALGORITHM (each call to rand_num):
+1. Apply MASK to STATE to get relevant bits
+2. Compute PARITY of those bits (XOR all bits together)
+3. Shift STATE right by 1
+4. Put parity bit in MSB (bit 15)
+5. Return new STATE (or part of it)
+
+IMPLEMENTATION:
+rand_num:
+    mov ax, [STATE]       ; get current state
+    mov bx, ax            ; copy for parity calc
+    and bx, MASK          ; apply mask (0xB400)
+
+    ; Compute parity - x86 has parity flag!
+    ; But PF only checks low 8 bits, so:
+    xor bh, bl            ; combine high and low bytes
+    ; Now PF reflects parity of masked bits
+
+    ; IMPORTANT: Save parity BEFORE shr (shr destroys PF!)
+    setpo cl              ; cl = 1 if parity odd, 0 if even
+
+    shr ax, 1             ; shift state right (destroys PF)
+
+    test cl, cl           ; check saved parity
+    jz .parity_even       ; if cl=0 (even), don't set MSB
+    or ax, 0x8000         ; set MSB if parity was odd
+.parity_even:
+    mov [STATE], ax       ; save new state
+    ret                   ; return random value in ax
+
+CRITICAL BUG TO AVOID:
+- SHR modifies parity flag! Must save parity BEFORE shifting.
+- Use SETPO (Set if Parity Odd) to save parity to a register.
+
+NOTE ON PARITY FLAG (PF):
+- PF = 1 if number of 1-bits in LOW BYTE is EVEN
+- PF = 0 if number of 1-bits in LOW BYTE is ODD
+- After "xor bh, bl", parity of result equals parity of original 16 bits
+
+PRmulti - Generate Random Multi-Precision Integer:
+--------------------------------------------------
+1. Call rand_num, use low 8 bits as length n
+2. If n == 0, call again until non-zero
+3. Allocate: malloc(4 + n)
+4. Set size = n
+5. For each byte i from 0 to n-1:
+   - Call rand_num
+   - Store low 8 bits as num[i]
+6. Return pointer to struct
+
+TA QUESTIONS:
+Q: Why mask 0xB400?
+A: It's the Fibonacci LFSR tap positions for 16-bit maximal length sequence.
+
+Q: Why must STATE not be zero?
+A: Zero XOR'd and shifted stays zero forever - no randomness.
+
+Q: How does parity flag work?
+A: CPU sets PF based on number of 1-bits in result's low byte.
+   XOR bh,bl combines both bytes' parity into one byte.
+
+Q: Why save parity before SHR?
+A: SHR modifies PF! If you check PF after SHR, you get parity of
+   shifted result, not the masked bits. Use SETPO to save first.
+
+Q: What does SETPO do?
+A: SETPO (Set if Parity Odd) stores 1 if PF=0 (odd), 0 if PF=1 (even).

@@ -1,0 +1,47 @@
+PART 0: BASIC COMMAND-LINE ARGUMENTS
+=====================================
+
+WHAT TO DO:
+- Write main in assembly that prints argc and argv[]
+
+KEY CONCEPTS:
+
+1. CDECL CALLING CONVENTION (32-bit):
+   - Arguments pushed RIGHT to LEFT onto stack
+   - Caller cleans up stack after call
+   - Return value in EAX
+   - EAX, ECX, EDX are caller-saved (may be destroyed by callee)
+   - EBX, ESI, EDI, EBP are callee-saved (must preserve if you use them)
+
+2. MAIN'S ARGUMENTS ON STACK:
+   When main is called:
+   [esp]     = return address
+   [esp+4]   = argc (int)
+   [esp+8]   = argv (char**)
+
+3. STACK FRAME SETUP:
+   push ebp          ; save old base pointer
+   mov ebp, esp      ; set new base pointer
+   ; Now: [ebp+8] = argc, [ebp+12] = argv
+
+4. CALLING PRINTF:
+   ; printf("%d\n", argc)
+   push dword [ebp+8]    ; push argc
+   push format_str       ; push format string address
+   call printf
+   add esp, 8            ; clean up 2 arguments (4 bytes each)
+
+5. CALLING PUTS:
+   ; puts(argv[i])
+   mov eax, [ebp+12]     ; eax = argv
+   mov eax, [eax + i*4]  ; eax = argv[i]
+   push eax
+   call puts
+   add esp, 4            ; clean up 1 argument
+
+TA QUESTIONS YOU MIGHT GET:
+Q: Why add esp, 8 after printf?
+A: CDECL requires caller to clean stack. We pushed 2 args (8 bytes).
+
+Q: Why [eax + i*4]?
+A: Each pointer is 4 bytes in 32-bit. argv[i] = argv + i*4.

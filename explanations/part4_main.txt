@@ -1,0 +1,98 @@
+PART 4: PUTTING IT ALL TOGETHER
+================================
+
+PROGRAM FLOW:
+1. Parse command-line arguments
+2. Get two numbers (based on mode)
+3. Print first number
+4. Print second number
+5. Add them
+6. Print result
+7. Exit
+
+COMMAND-LINE MODES:
+- No arguments: Use x_struct and y_struct (hardcoded)
+- argv[1] = "-I": Read two numbers from stdin
+- argv[1] = "-R": Generate two random numbers
+
+MAIN LOGIC:
+main:
+    push ebp
+    mov ebp, esp
+    push ebx
+    push esi
+    push edi           ; save callee-saved registers
+
+    mov eax, [ebp+8]   ; argc
+    cmp eax, 1
+    je .default_mode   ; no args = default
+
+    mov eax, [ebp+12]  ; argv
+    mov eax, [eax+4]   ; argv[1]
+    mov bl, [eax+1]    ; second char of argv[1]
+
+    cmp bl, 'I'
+    je .input_mode
+
+    cmp bl, 'R'
+    je .random_mode
+
+.default_mode:
+    mov esi, x_struct  ; first number
+    mov edi, y_struct  ; second number
+    jmp .process
+
+.input_mode:
+    call getmulti
+    mov esi, eax       ; first number
+    call getmulti
+    mov edi, eax       ; second number
+    jmp .process
+
+.random_mode:
+    call PRmulti
+    mov esi, eax       ; first number
+    call PRmulti
+    mov edi, eax       ; second number
+
+.process:
+    push esi
+    call print_multi   ; print first
+    add esp, 4
+
+    push edi
+    call print_multi   ; print second
+    add esp, 4
+
+    push edi
+    push esi
+    call add_multi     ; add them
+    add esp, 8
+
+    push eax
+    call print_multi   ; print result
+    add esp, 4
+
+    ; cleanup and exit
+    pop edi
+    pop esi
+    pop ebx
+    mov esp, ebp
+    pop ebp
+    xor eax, eax       ; return 0
+    ret
+
+REGISTER USAGE:
+- ESI: pointer to first number
+- EDI: pointer to second number
+- EBX, ESI, EDI must be preserved (callee-saved)
+
+TA QUESTIONS:
+Q: Why check argv[1][1] instead of argv[1][0]?
+A: argv[1][0] is '-', argv[1][1] is 'I' or 'R'.
+
+Q: Why save ESI, EDI, EBX?
+A: They're callee-saved in CDECL. Main must restore them.
+
+Q: What if user enters invalid flag?
+A: Falls through to default mode (uses x_struct, y_struct).

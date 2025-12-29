@@ -1,0 +1,48 @@
+LAB D SUMMARY - MULTI-PRECISION INTEGER CALCULATOR
+===================================================
+
+WHAT THE PROGRAM DOES:
+- Handles arbitrarily large integers using byte arrays
+- Prints numbers in hexadecimal
+- Reads hex numbers from input
+- Adds two multi-precision numbers
+- Generates pseudo-random numbers
+
+STRUCT MULTI:
++--------+---+---+---+---+---+
+| size   |num[0]|num[1]|...|
++--------+---+---+---+---+---+
+  4 bytes   size bytes
+
+LITTLE ENDIAN: Least significant byte FIRST
+Example: 0x4f440201aa stored as [aa][01][02][44][4f]
+
+KEY FUNCTIONS:
+1. print_multi(p)  - Print hex from last byte to first
+2. getmulti()      - Read hex string, convert to struct
+3. MaxMin(eax,ebx) - Return larger in eax, smaller in ebx
+4. add_multi(p,q)  - Add two numbers, return new struct
+5. rand_num()      - 16-bit LFSR random generator
+6. PRmulti()       - Random multi-precision number
+
+PROGRAM MODES:
+./multi       -> Use hardcoded x_struct and y_struct
+./multi -I    -> Read two numbers from stdin
+./multi -R    -> Generate two random numbers
+
+FILES TO SUBMIT:
+submission/
+  multi.s     <- Assembly source
+  makefile    <- Build instructions
+
+COMMANDS TO COMPILE:
+nasm -f elf32 multi.s -o multi.o
+gcc -m32 multi.o -o multi
+
+EXPECTED OUTPUT (default mode):
+4f440201aa
+4f44030201aa
+4f9347040354
+
+INSTALL REQUIREMENTS (if not present):
+sudo apt install nasm gcc-multilib
